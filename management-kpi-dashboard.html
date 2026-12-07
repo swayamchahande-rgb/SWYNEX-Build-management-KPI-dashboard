@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SWYNEX Management KPI Dashboard — Retail Profitability (Simulated)</title>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #1f2937; }
+  .header { background: #0f172a; color: #fff; padding: 18px 24px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  .header h1 { margin: 0; font-size: 20px; }
+  .meta { font-size: 13px; color: #cbd5e1; margin-top: 4px; }
+  .filters { background: #fff; padding: 14px 20px; border-radius: 10px; margin-top: 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; }
+  button { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+  button:hover { background: #1d4ed8; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-top: 16px; }
+  .card { background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid #2563eb; }
+  .card-title { font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+  .card-val { font-size: 26px; font-weight: 700; margin-top: 6px; color: #0f172a; }
+  .card-sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+  .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; margin-top: 16px; }
+  .chart-box { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .alert { background: #fef2f2; color: #991b1b; padding: 14px; border-radius: 8px; margin-top: 16px; display: none; font-weight: 600; border: 1px solid #fecaca; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  th { background: #f8fafc; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <h1>SWYNEX Technologies — Management KPI Dashboard</h1>
+    <div class="meta">Project: Retail Profitability (Simulated Data) | Date Range: 2026-01-01 to 2026-05-31 | Currency: USD ($) | Units: Orders</div>
+  </div>
+</div>
+
+<div class="filters">
+  <label><strong>Month:</strong>
+    <select id="monthFilter" onchange="updateDashboard()">
+      <option value="All">All Months (2026-01 to 2026-05)</option>
+      <option value="2026-01">2026-01 (Jan)</option>
+      <option value="2026-02">2026-02 (Feb)</option>
+      <option value="2026-03">2026-03 (Mar)</option>
+      <option value="2026-04">2026-04 (Apr)</option>
+      <option value="2026-05">2026-05 (May)</option>
+    </select>
+  </label>
+  <label><strong>Region:</strong>
+    <select id="regionFilter" onchange="updateDashboard()">
+      <option value="All">All Regions</option>
+      <option value="East">East</option>
+      <option value="North">North</option>
+      <option value="South">South</option>
+      <option value="West">West</option>
+    </select>
+  </label>
+  <label><strong>Category (No-Data Test):</strong>
+    <select id="catFilter" onchange="updateDashboard()">
+      <option value="All">All Categories</option>
+      <option value="Accessories">Accessories</option>
+      <option value="Electronics">Electronics</option>
+      <option value="Home">Home</option>
+      <option value="Office">Office</option>
+    </select>
+  </label>
+  <button onclick="resetFilters()">Reset Filters</button>
+</div>
+
+<div id="noDataAlert" class="alert">No transactions found for the selected filter combination (e.g., 2026-05 | West | Office has 0 orders). Click "Reset Filters" to restore full view.</div>
+
+<div class="kpi-grid">
+  <div class="card"><div class="card-title">Net Sales (USD)</div><div class="card-val" id="kpiSales">$0.00</div><div class="card-sub" id="subSales">Valid non-returned orders</div></div>
+  <div class="card" style="border-color:#10b981;"><div class="card-title">Gross Profit (USD)</div><div class="card-val" id="kpiProfit">$0.00</div><div class="card-sub">Net Sales minus COGS</div></div>
+  <div class="card" style="border-color:#8b5cf6;"><div class="card-title">Gross Margin (%)</div><div class="card-val" id="kpiMargin">0.00%</div><div class="card-sub">Gross Profit / Net Sales</div></div>
+  <div class="card" style="border-color:#f59e0b;"><div class="card-title">Return Rate (%)</div><div class="card-val" id="kpiReturn">0.00%</div><div class="card-sub" id="subReturn">Returned / Total Valid Orders</div></div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-box"><div id="trendChart"></div></div>
+  <div class="chart-box"><div id="catChart"></div></div>
+  <div class="chart-box"><div id="regChart"></div></div>
+  <div class="chart-box">
+    <h3 style="margin-top:0;">Task 02 Reconciliation & Audit Summary</h3>
+    <table>
+      <thead><tr><th>Dataset Slice</th><th>Orders</th><th>Net Sales ($)</th><th>Gross Profit ($)</th><th>Margin %</th></tr></thead>
+      <tbody>
+        <tr><td>Valid-Date Orders (Dashboard Scope)</td><td>490</td><td>$708,180.00</td><td>$250,148.50</td><td>35.32%</td></tr>
+        <tr><td>Excluded Null-Date Records (Task 01)</td><td>10</td><td>$17,860.00</td><td>$7,074.55</td><td>39.61%</td></tr>
+        <tr style="font-weight:700;background:#f1f5f9;"><td>Total Cleaned Dataset (500 Records)</td><td>500</td><td>$726,040.00</td><td>$257,223.05</td><td>35.43%</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const rawData = [{"month":"2026-01","region":"East","category":"Accessories","total_orders":10,"non_ret_orders":8,"ret_orders":2,"net_sales":10140.0,"gross_profit":3990.08},{"month":"2026-01","region":"East","category":"Electronics","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":6710.0,"gross_profit":2093.35},{"month":"2026-01","region":"East","category":"Home","total_orders":11,"non_ret_orders":11,"ret_orders":0,"net_sales":14830.0,"gross_profit":6035.19},{"month":"2026-01","region":"East","category":"Office","total_orders":10,"non_ret_orders":9,"ret_orders":1,"net_sales":11980.0,"gross_profit":4364.19},{"month":"2026-01","region":"North","category":"Accessories","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":3610.0,"gross_profit":1668.49},{"month":"2026-01","region":"North","category":"Electronics","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":6320.0,"gross_profit":2765.96},{"month":"2026-01","region":"North","category":"Home","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":8370.0,"gross_profit":2344.95},{"month":"2026-01","region":"North","category":"Office","total_orders":3,"non_ret_orders":2,"ret_orders":1,"net_sales":1850.0,"gross_profit":733.07},{"month":"2026-01","region":"South","category":"Accessories","total_orders":6,"non_ret_orders":5,"ret_orders":1,"net_sales":2960.0,"gross_profit":1023.55},{"month":"2026-01","region":"South","category":"Electronics","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":5370.0,"gross_profit":1911.87},{"month":"2026-01","region":"South","category":"Home","total_orders":9,"non_ret_orders":7,"ret_orders":2,"net_sales":4530.0,"gross_profit":1905.74},{"month":"2026-01","region":"South","category":"Office","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":7370.0,"gross_profit":2966.79},{"month":"2026-01","region":"West","category":"Accessories","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":5680.0,"gross_profit":1821.73},{"month":"2026-01","region":"West","category":"Electronics","total_orders":5,"non_ret_orders":4,"ret_orders":1,"net_sales":7610.0,"gross_profit":2560.35},{"month":"2026-01","region":"West","category":"Home","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":5750.0,"gross_profit":1214.22},{"month":"2026-01","region":"West","category":"Office","total_orders":9,"non_ret_orders":9,"ret_orders":0,"net_sales":19300.0,"gross_profit":6419.06},{"month":"2026-02","region":"East","category":"Accessories","total_orders":2,"non_ret_orders":0,"ret_orders":2,"net_sales":0.0,"gross_profit":0.0},{"month":"2026-02","region":"East","category":"Electronics","total_orders":7,"non_ret_orders":5,"ret_orders":2,"net_sales":8340.0,"gross_profit":3868.0},{"month":"2026-02","region":"East","category":"Home","total_orders":9,"non_ret_orders":8,"ret_orders":1,"net_sales":8050.0,"gross_profit":3585.03},{"month":"2026-02","region":"East","category":"Office","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":5070.0,"gross_profit":1984.95},{"month":"2026-02","region":"North","category":"Accessories","total_orders":8,"non_ret_orders":7,"ret_orders":1,"net_sales":9800.0,"gross_profit":4040.31},{"month":"2026-02","region":"North","category":"Electronics","total_orders":3,"non_ret_orders":2,"ret_orders":1,"net_sales":2130.0,"gross_profit":845.2},{"month":"2026-02","region":"North","category":"Home","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":14230.0,"gross_profit":6404.96},{"month":"2026-02","region":"North","category":"Office","total_orders":11,"non_ret_orders":11,"ret_orders":0,"net_sales":17800.0,"gross_profit":6860.54},{"month":"2026-02","region":"South","category":"Accessories","total_orders":3,"non_ret_orders":2,"ret_orders":1,"net_sales":1600.0,"gross_profit":682.35},{"month":"2026-02","region":"South","category":"Electronics","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":4740.0,"gross_profit":1430.72},{"month":"2026-02","region":"South","category":"Home","total_orders":6,"non_ret_orders":5,"ret_orders":1,"net_sales":3800.0,"gross_profit":1148.87},{"month":"2026-02","region":"South","category":"Office","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":6510.0,"gross_profit":1887.06},{"month":"2026-02","region":"West","category":"Accessories","total_orders":9,"non_ret_orders":8,"ret_orders":1,"net_sales":13370.0,"gross_profit":3812.34},{"month":"2026-02","region":"West","category":"Electronics","total_orders":9,"non_ret_orders":9,"ret_orders":0,"net_sales":12930.0,"gross_profit":4264.95},{"month":"2026-02","region":"West","category":"Home","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":19340.0,"gross_profit":7337.41},{"month":"2026-02","region":"West","category":"Office","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":12630.0,"gross_profit":3706.01},{"month":"2026-03","region":"East","category":"Accessories","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":16160.0,"gross_profit":4900.89},{"month":"2026-03","region":"East","category":"Electronics","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":7050.0,"gross_profit":2030.2},{"month":"2026-03","region":"East","category":"Home","total_orders":6,"non_ret_orders":4,"ret_orders":2,"net_sales":7360.0,"gross_profit":2107.76},{"month":"2026-03","region":"East","category":"Office","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":11820.0,"gross_profit":3997.79},{"month":"2026-03","region":"North","category":"Accessories","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":10870.0,"gross_profit":3515.51},{"month":"2026-03","region":"North","category":"Electronics","total_orders":9,"non_ret_orders":9,"ret_orders":0,"net_sales":15640.0,"gross_profit":6751.69},{"month":"2026-03","region":"North","category":"Home","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":7080.0,"gross_profit":2251.9},{"month":"2026-03","region":"North","category":"Office","total_orders":13,"non_ret_orders":11,"ret_orders":2,"net_sales":23890.0,"gross_profit":6462.26},{"month":"2026-03","region":"South","category":"Accessories","total_orders":1,"non_ret_orders":1,"ret_orders":0,"net_sales":960.0,"gross_profit":452.6},{"month":"2026-03","region":"South","category":"Electronics","total_orders":7,"non_ret_orders":5,"ret_orders":2,"net_sales":8650.0,"gross_profit":1951.6},{"month":"2026-03","region":"South","category":"Home","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":7450.0,"gross_profit":2136.11},{"month":"2026-03","region":"South","category":"Office","total_orders":2,"non_ret_orders":2,"ret_orders":0,"net_sales":720.0,"gross_profit":364.47},{"month":"2026-03","region":"West","category":"Accessories","total_orders":6,"non_ret_orders":5,"ret_orders":1,"net_sales":13700.0,"gross_profit":5669.97},{"month":"2026-03","region":"West","category":"Electronics","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":10940.0,"gross_profit":4720.6},{"month":"2026-03","region":"West","category":"Home","total_orders":3,"non_ret_orders":3,"ret_orders":0,"net_sales":6160.0,"gross_profit":1691.39},{"month":"2026-03","region":"West","category":"Office","total_orders":8,"non_ret_orders":8,"ret_orders":0,"net_sales":2200.0,"gross_profit":591.08},{"month":"2026-04","region":"East","category":"Accessories","total_orders":8,"non_ret_orders":7,"ret_orders":1,"net_sales":1600.0,"gross_profit":507.39},{"month":"2026-04","region":"East","category":"Electronics","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":8490.0,"gross_profit":2358.89},{"month":"2026-04","region":"East","category":"Home","total_orders":9,"non_ret_orders":9,"ret_orders":0,"net_sales":16340.0,"gross_profit":7361.71},{"month":"2026-04","region":"East","category":"Office","total_orders":4,"non_ret_orders":4,"ret_orders":0,"net_sales":5850.0,"gross_profit":1884.54},{"month":"2026-04","region":"North","category":"Accessories","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":11380.0,"gross_profit":5593.64},{"month":"2026-04","region":"North","category":"Electronics","total_orders":10,"non_ret_orders":8,"ret_orders":2,"net_sales":12670.0,"gross_profit":4652.87},{"month":"2026-04","region":"North","category":"Home","total_orders":9,"non_ret_orders":7,"ret_orders":2,"net_sales":13120.0,"gross_profit":4992.9},{"month":"2026-04","region":"North","category":"Office","total_orders":3,"non_ret_orders":3,"ret_orders":0,"net_sales":1240.0,"gross_profit":273.66},{"month":"2026-04","region":"South","category":"Accessories","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":14050.0,"gross_profit":3572.05},{"month":"2026-04","region":"South","category":"Electronics","total_orders":10,"non_ret_orders":8,"ret_orders":2,"net_sales":17340.0,"gross_profit":5373.28},{"month":"2026-04","region":"South","category":"Home","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":9230.0,"gross_profit":3457.2},{"month":"2026-04","region":"South","category":"Office","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":5970.0,"gross_profit":1513.31},{"month":"2026-04","region":"West","category":"Accessories","total_orders":2,"non_ret_orders":2,"ret_orders":0,"net_sales":2610.0,"gross_profit":629.55},{"month":"2026-04","region":"West","category":"Electronics","total_orders":5,"non_ret_orders":4,"ret_orders":1,"net_sales":3950.0,"gross_profit":1307.86},{"month":"2026-04","region":"West","category":"Home","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":9090.0,"gross_profit":2862.12},{"month":"2026-04","region":"West","category":"Office","total_orders":6,"non_ret_orders":4,"ret_orders":2,"net_sales":10710.0,"gross_profit":3862.01},{"month":"2026-05","region":"East","category":"Accessories","total_orders":8,"non_ret_orders":7,"ret_orders":1,"net_sales":7010.0,"gross_profit":2471.78},{"month":"2026-05","region":"East","category":"Electronics","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":12410.0,"gross_profit":3119.29},{"month":"2026-05","region":"East","category":"Home","total_orders":11,"non_ret_orders":11,"ret_orders":0,"net_sales":16180.0,"gross_profit":5510.89},{"month":"2026-05","region":"East","category":"Office","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":8390.0,"gross_profit":2625.57},{"month":"2026-05","region":"North","category":"Accessories","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":6910.0,"gross_profit":2418.05},{"month":"2026-05","region":"North","category":"Electronics","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":6120.0,"gross_profit":1629.18},{"month":"2026-05","region":"North","category":"Home","total_orders":2,"non_ret_orders":2,"ret_orders":0,"net_sales":1240.0,"gross_profit":276.28},{"month":"2026-05","region":"North","category":"Office","total_orders":6,"non_ret_orders":6,"ret_orders":0,"net_sales":6410.0,"gross_profit":2074.47},{"month":"2026-05","region":"South","category":"Accessories","total_orders":7,"non_ret_orders":6,"ret_orders":1,"net_sales":13350.0,"gross_profit":3466.61},{"month":"2026-05","region":"South","category":"Electronics","total_orders":8,"non_ret_orders":7,"ret_orders":1,"net_sales":14270.0,"gross_profit":7484.03},{"month":"2026-05","region":"South","category":"Home","total_orders":5,"non_ret_orders":5,"ret_orders":0,"net_sales":4320.0,"gross_profit":1333.82},{"month":"2026-05","region":"South","category":"Office","total_orders":11,"non_ret_orders":11,"ret_orders":0,"net_sales":12960.0,"gross_profit":5658.83},{"month":"2026-05","region":"West","category":"Accessories","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":11220.0,"gross_profit":4258.67},{"month":"2026-05","region":"West","category":"Electronics","total_orders":7,"non_ret_orders":7,"ret_orders":0,"net_sales":12400.0,"gross_profit":5693.48},{"month":"2026-05","region":"West","category":"Home","total_orders":11,"non_ret_orders":10,"ret_orders":1,"net_sales":17980.0,"gross_profit":6651.46}];
+const fmtUSD = v => '$' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+function resetFilters() {
+  document.getElementById('monthFilter').value = 'All';
+  document.getElementById('regionFilter').value = 'All';
+  document.getElementById('catFilter').value = 'All';
+  updateDashboard();
+}
+
+function updateDashboard() {
+  const m = document.getElementById('monthFilter').value;
+  const r = document.getElementById('regionFilter').value;
+  const c = document.getElementById('catFilter').value;
+
+  const filtered = rawData.filter(d =>
+    (m === 'All' || d.month === m) &&
+    (r === 'All' || d.region === r) &&
+    (c === 'All' || d.category === c)
+  );
+
+  const totOrders = filtered.reduce((s, d) => s + d.total_orders, 0);
+  const nonRet = filtered.reduce((s, d) => s + d.non_ret_orders, 0);
+  const retOrders = filtered.reduce((s, d) => s + d.ret_orders, 0);
+  const sales = filtered.reduce((s, d) => s + d.net_sales, 0);
+  const profit = filtered.reduce((s, d) => s + d.gross_profit, 0);
+
+  document.getElementById('noDataAlert').style.display = totOrders === 0 ? 'block' : 'none';
+  document.getElementById('kpiSales').innerText = fmtUSD(sales);
+  document.getElementById('subSales').innerText = `${nonRet} non-returned of ${totOrders} orders`;
+  document.getElementById('kpiProfit').innerText = fmtUSD(profit);
+  document.getElementById('kpiMargin').innerText = sales > 0 ? (profit / sales * 100).toFixed(2) + '%' : 'N/A';
+  document.getElementById('kpiReturn').innerText = totOrders > 0 ? (retOrders / totOrders * 100).toFixed(2) + '%' : 'N/A';
+  document.getElementById('subReturn').innerText = `${retOrders} returned orders`;
+
+  // 1. Monthly Trend (respects Region & Category filters)
+  const months = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'];
+  const mSub = rawData.filter(d => (r === 'All' || d.region === r) && (c === 'All' || d.category === c));
+  const mSales = months.map(mo => mSub.filter(d => d.month === mo).reduce((s, d) => s + d.net_sales, 0));
+  const mProfit = months.map(mo => mSub.filter(d => d.month === mo).reduce((s, d) => s + d.gross_profit, 0));
+  Plotly.newPlot('trendChart', [
+    { x: months, y: mSales, name: 'Net Sales ($)', type: 'scatter', mode: 'lines+markers', line: {color: '#2563eb', width: 3} },
+    { x: months, y: mProfit, name: 'Gross Profit ($)', type: 'scatter', mode: 'lines+markers', line: {color: '#10b981', width: 3} }
+  ], { title: 'Monthly Net Sales & Gross Profit Trend ($)', margin: {t: 40, b: 40, l: 60, r: 20}, height: 300 });
+
+  // 2. Category Profitability & Margin Comparison
+  const cats = ['Accessories', 'Electronics', 'Home', 'Office'];
+  const cSub = rawData.filter(d => (m === 'All' || d.month === m) && (r === 'All' || d.region === r));
+  const cProfit = cats.map(ca => cSub.filter(d => d.category === ca).reduce((s, d) => s + d.gross_profit, 0));
+  const cMargin = cats.map(ca => {
+    const s = cSub.filter(d => d.category === ca).reduce((sum, d) => sum + d.net_sales, 0);
+    const p = cSub.filter(d => d.category === ca).reduce((sum, d) => sum + d.gross_profit, 0);
+    return s > 0 ? +(p / s * 100).toFixed(2) : 0;
+  });
+  Plotly.newPlot('catChart', [
+    { x: cats, y: cProfit, name: 'Gross Profit ($)', type: 'bar', marker: {color: '#8b5cf6'} },
+    { x: cats, y: cMargin, name: 'Margin %', yaxis: 'y2', type: 'scatter', mode: 'lines+markers', line: {color: '#f59e0b', width: 3} }
+  ], {
+    title: 'Category Gross Profit ($) & Margin (%)',
+    yaxis: {title: 'Gross Profit ($)'},
+    yaxis2: {title: 'Margin (%)', overlaying: 'y', side: 'right', range: [0, 60]},
+    margin: {t: 40, b: 40, l: 60, r: 50}, height: 300
+  });
+
+  // 3. Regional Comparison (respects Month & Category filters)
+  const regs = ['East', 'North', 'South', 'West'];
+  const rSub = rawData.filter(d => (m === 'All' || d.month === m) && (c === 'All' || d.category === c));
+  const rSales = regs.map(re => rSub.filter(d => d.region === re).reduce((s, d) => s + d.net_sales, 0));
+  const rProfit = regs.map(re => rSub.filter(d => d.region === re).reduce((s, d) => s + d.gross_profit, 0));
+  Plotly.newPlot('regChart', [
+    { x: regs, y: rSales, name: 'Net Sales ($)', type: 'bar', marker: {color: '#0ea5e9'} },
+    { x: regs, y: rProfit, name: 'Gross Profit ($)', type: 'bar', marker: {color: '#10b981'} }
+  ], { title: 'Regional Net Sales & Gross Profit Comparison ($)', barmode: 'group', margin: {t: 40, b: 40, l: 60, r: 20}, height: 300 });
+}
+updateDashboard();
+</script>
+</body>
+</html>
